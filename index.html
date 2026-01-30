@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Behördliche Telefonliste – Zugriffsbeschränkt</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f5f5f5; padding:40px; }
+    .box { background:#fff; padding:20px; max-width:700px; margin:auto; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; }
+    h2 { margin-top:0; }
+    input, button { width:100%; padding:10px; margin:8px 0; }
+    table { width:100%; border-collapse: collapse; margin-top:20px; }
+    th, td { border:1px solid #ccc; padding:8px; text-align:left; }
+    th { background:#eee; }
+    .hidden { display:none; }
+    #search { margin-bottom:10px; }
+    .adminOnly { display:none; }
+  </style>
+</head>
+<body>
+
+<div class="box" id="loginBox">
+  <h2>Behördlicher Login</h2>
+  <p style="font-size:12px;color:#555">Zugriff nur für berechtigte Personen gemäß interner Dienstanweisung.</p>
+  <input type="text" id="username" placeholder="Benutzername" />
+  <input type="password" id="password" placeholder="Passwort" />
+  <button onclick="login()">Anmelden</button>
+  <p id="error" style="color:red"></p>
+</div>
+
+<div class="box hidden" id="listBox">
+  <button style="float:right" onclick="logout()">Logout</button>
+  <h2>Interne Telefonliste</h2>
+  <p style="font-size:12px;color:#555">Interner Dienstgebrauch – Weitergabe an Unbefugte untersagt.</p>
+  <input type="text" id="search" placeholder="Suche nach Name, Abteilung oder Nummer" onkeyup="searchTable()" />
+  <table id="phoneTable">
+    <tr>
+      <th>Name</th>
+      <th>Abteilung</th>
+      <th>Telefon</th>
+      <th class="adminOnly">Aktion</th>
+    </tr>
+  </table>
+  <button id="adminBtn" class="hidden" onclick="addContact()">Kontakt hinzufügen</button>
+</div>
+
+<script>
+const users = {
+  "lzBenutzer": { password: "lzab", role: "view" },
+  "adminlzab": { password: "Lzaschaffenburgadmin", role: "admin" }
+};
+
+let currentRole = null;
+
+function loadContacts() {
+  const contacts = JSON.parse(localStorage.getItem('contacts') || '[]');
+  const table = document.getElementById('phoneTable');
+  contacts.forEach(c => {
+    const row = table.insertRow();
+    row.insertCell(0).innerText = c.name;
+    row.insertCell(1).innerText = c.dept;
+    row.insertCell(2).innerText = c.phone;
+    row.insertCell(3).innerHTML = '<button onclick="editRow(this)">Bearbeiten</button>';
+  });
+}
+
+function saveContacts() {
+  const table = document.getElementById('phoneTable');
+  const contacts = [];
+  for (let i = 1; i < table.rows.length; i++) {
+    const row = table.rows[i];
+    contacts.push({name: row.cells[0].innerText, dept: row.cells[1].innerText, phone: row.cells[2].innerText});
+  }
+  localStorage.setItem('contacts', JSON.stringify(contacts));
+}
+
+function login() {
+  const u = document.getElementById('username').value.trim();
+  const p = document.getElementById('password').value.trim();
+
+  if (users[u] && users[u].password === p) {
+    currentRole = users[u].role;
+    document.getElementById('loginBox').classList.add('hidden');
+    document.getElementById('listBox').classList.remove('hidden');
+
+    loadContacts();
+
+    if (currentRole === 'admin') {
+      document.getElementById('adminBtn').classList.remove('hidden');
+      document.querySelectorAll('.adminOnly').forEach(e => e.style.display = 'table-cell');
+    } else {
+      document.querySelectorAll('.adminOnly').forEach(e => e.style.display = 'none');
+    }
+  } else {
+    document.getElementById('error').innerText = 'Login fehlgeschlagen';
+  }
+}
+
+function logout() {
+  currentRole = null;
+  document.getElementById('username').value = '';
+  document.getElementById('password').value = '';
+  document.getElementById('error').innerText = '';
+  document.getElementById('listBox').classList.add('hidden');
+  document.getElementById('loginBox').classList.remove('hidden');
+  document.getElementById('phoneTable').innerHTML = '<tr><th>Name</th><th>Abteilung</th><th>Telefon</th><th class="adminOnly">Aktion</th></tr>';
+}
+
+function addContact() {
+  const name = prompt('Name:');
+  const dept = prompt('Abteilung:');
+  const phone = prompt('Telefon:');
+  if (!name || !dept || !phone) return;
+
+  const table = document.getElementById('phoneTable');
+  const row = table.insertRow();
+  row.insertCell(0).innerText = name;
+  row.insertCell(1).innerText = dept;
+  row.insertCell(2).innerText = phone;
+  row.insertCell(3).innerHTML = '<button onclick="editRow(this)">Bearbeiten</button>';
+  saveContacts();
+}
+
+function editRow(btn) {
+  const row = btn.parentNode.parentNode;
+  row.cells[0].innerText = prompt('Name:', row.cells[0].innerText);
+  row.cells[1].innerText = prompt('Abteilung:', row.cells[1].innerText);
+  row.cells[2].innerText = prompt('Telefon:', row.cells[2].innerText);
+  saveContacts();
+}
+
+function searchTable() {
+  const filter = document.getElementById('search').value.toLowerCase();
+  const rows = document.querySelectorAll('#phoneTable tr');
+  rows.forEach((row, i) => {
+    if (i === 0) return;
+    row.style.display = row.innerText.toLowerCase().includes(filter) ? '' : 'none';
+  });
+}
+</script>
+
+</body>
+</html>
